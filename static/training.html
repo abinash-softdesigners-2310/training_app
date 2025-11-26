@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Training Course Generator</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            primary: "#39E079",
+            "background-light": "#f6f8f7",
+            "background-dark": "#122017"
+          },
+          fontFamily: {
+            display: "Inter"
+          },
+          borderRadius: {
+            DEFAULT: "0.5rem",
+            lg: "0.75rem",
+            xl: "1rem",
+            full: "9999px"
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* ------------------------ UX STYLES ------------------------ */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide.active {
+      display: block;
+      animation: fadeIn 0.5s ease-out forwards;
+    }
+    
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.9);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 50;
+      border-radius: 12px;
+    }
+    .dark .loading-overlay {
+      background: rgba(28, 31, 38, 0.9);
+    }
+    /* ---------------------- NAVIGATION STYLES ---------------------- */
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+
+    .slide {
+      display: none;
+    }
+    
+    .slide-wrapper {
+      position: relative;
+      padding: 0 60px;
+    }
+
+    .nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: white;
+      color: #334155;
+      padding: 0;
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      z-index: 10;
+      border: 1px solid #e2e8f0;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .dark .nav-btn {
+      background: #1c1f27;
+      border-color: #3b4354;
+      color: #9da6b9;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      background: #39E079;
+      border-color: #39E079;
+      color: white;
+      box-shadow: 0 6px 20px rgba(57, 224, 121, 0.3);
+      transform: translateY(-50%) scale(1.1);
+    }
+
+    .dark .nav-btn:hover:not(:disabled) {
+      background: #39E079;
+      border-color: #39E079;
+      color: white;
+    }
+
+    .nav-btn:disabled {
+      background: #f8fafc;
+      color: #cbd5e1;
+      cursor: not-allowed;
+      opacity: 0.4;
+      border-color: #e2e8f0;
+    }
+
+    .dark .nav-btn:disabled {
+      background: #111318;
+      border-color: #374151;
+    }
+
+    .nav-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    #prevBtn {
+      left: 0;
+    }
+
+    #nextBtn {
+      right: 0;
+    }
+
+    .dots {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .dark .dots { border-color: #3b4354; }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      background: #cbd5e1;
+      border-radius: 9999px;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+
+    .dark .dot { background: #6b7280; }
+
+    .dot.active {
+      background: #39E079;
+      width: 24px;
+    }
+
+    .takeaways {
+      background: #f0fdf4;
+      border-left: 4px solid #39E079;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 20px;
+    }
+
+    .dark .takeaways {
+      background: rgba(57, 224, 121, 0.1);
+    }
+
+    .takeaways h4 {
+      color: #16a34a;
+      margin-top: 0;
+      margin-bottom: 8px;
+    }
+
+    .dark .takeaways h4 {
+      color: #39E079;
+    }
+  </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark antialiased">
+
+  <div class="container mx-auto max-w-6xl p-4 md:p-8">
+    <div id="inputModal" class="fixed inset-0 z-20 flex items-center justify-center p-4">
+      <div class="fixed inset-0 bg-black/60 backdrop-blur-sm" onclick="cancelInput()"></div>
+      <div class="relative w-full max-w-xl rounded-xl bg-white dark:bg-[#1C1F26] shadow-2xl border border-gray-200 dark:border-gray-800">
+        <div class="flex items-start justify-between p-6">
+          <div>
+            <h2 class="text-gray-900 dark:text-white text-lg font-semibold">Generate New Training Content</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Describe the safety topic for the AI course.</p>
+          </div>
+          <button onclick="cancelInput()" class="flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full w-8 h-8 transition-colors">
+            <span class="material-symbols-outlined text-xl">close</span>
+          </button>
+        </div>
+
+        <div class="px-6 pb-6">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 pb-2" for="topic">Prompt</label>
+            <textarea 
+              class="form-textarea w-full rounded-lg text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#2A2E37] focus:border-primary dark:focus:border-primary min-h-[150px] placeholder:text-gray-400 dark:placeholder:text-gray-500 p-4 text-base resize-y leading-relaxed"
+              id="topic"
+              placeholder="Example: Create a course on 'Lockout/Tagout Procedures for Maintenance Teams' focusing on equipment isolation, energy dissipation, and verification."></textarea>
+          </div>
+          <div id="error" class="mt-3 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm border border-red-200 dark:border-red-800" style="display:none;"></div>
+        </div>
+
+        <div class="flex justify-end items-center gap-4 p-6 bg-gray-50 dark:bg-black/20 rounded-b-xl border-t border-gray-200 dark:border-gray-800">
+          <button onclick="cancelInput()" class="px-5 py-2.5 rounded-lg bg-transparent text-gray-700 dark:text-gray-300 text-sm font-medium hover:bg-gray-200 dark:hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400">Cancel</button>
+          <button onclick="generateCourse()" id="generateBtn" class="px-5 py-2.5 rounded-lg bg-primary text-black text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-gray-50 dark:focus-visible:ring-offset-[#1C1F26]">Generate</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="courseSection" class="relative bg-white dark:bg-[#111318] rounded-xl border border-gray-200 dark:border-gray-800 shadow-lg" style="display:none;">
+      
+      <button id="prevBtn" class="nav-btn" onclick="prevSlide()">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+        </svg>
+      </button>
+      <button id="nextBtn" class="nav-btn" onclick="nextSlide()">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+        </svg>
+      </button>
+
+      <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 p-6 border-b border-gray-200 dark:border-[#3b4354]">
+        <div>
+          <h2 id="courseTitle" class="text-2xl font-bold text-gray-900 dark:text-white">Course Title</h2>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="downloadCourse()" class="px-4 py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-green-600 transition-colors shadow-sm flex items-center gap-2">
+            <span class="material-symbols-outlined text-lg">download</span>
+            Download PDF
+          </button>
+          <button onclick="resetCourse()" class="px-4 py-2 rounded-lg bg-gray-100 dark:bg-[#282e39] text-gray-800 dark:text-white text-sm font-semibold hover:bg-gray-200 dark:hover:bg-[#3b4354] transition-colors">
+            New Course
+          </button>
+        </div>
+      </div>
+
+      <div class="p-6">
+        <div class="slide-wrapper">
+          <div id="slidesContainer" class="min-h-[500px]"></div>
+        </div>
+
+        <div class="dots" id="dots"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const inputModal = document.getElementById('inputModal');
+    const courseSection = document.getElementById('courseSection');
+    const errorBox = document.getElementById('error');
+    const slidesContainer = document.getElementById('slidesContainer');
+    const dotsContainer = document.getElementById('dots');
+    const courseTitle = document.getElementById('courseTitle');
+    const generateBtn = document.getElementById('generateBtn');
+
+    let currentSlide = 0;
+    let slides = [];
+
+    async function generateCourse() {
+      const topic = document.getElementById('topic').value.trim();
+      if (!topic) {
+        errorBox.innerText = 'Please enter a topic for the training course.';
+        errorBox.style.display = 'block';
+        return;
+      }
+      errorBox.style.display = 'none';
+
+      // Show Loading State
+      generateBtn.disabled = true;
+      generateBtn.innerHTML = `
+        <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-black dark:text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        Curating Content...
+      `;
+
+      try {
+        const response = await fetch('/generate_course', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Failed to generate course');
+
+        let courseData = data; 
+        
+        slides = courseData.slides;
+        courseTitle.innerText = courseData.courseTitle;
+        
+        renderSlides();
+
+        inputModal.style.display = 'none';
+        courseSection.style.display = 'block';
+      } catch (err) {
+        console.error('Error:', err);
+        errorBox.innerText = 'API Error: ' + err.message + '. Check your Flask console.';
+        errorBox.style.display = 'block';
+      } finally {
+        generateBtn.innerHTML = 'Generate';
+        generateBtn.disabled = false;
+      }
+    }
+
+    function cancelInput() {
+      document.getElementById('topic').value = "";
+      errorBox.style.display = 'none';
+    }
+
+    function renderSlides() {
+      slidesContainer.innerHTML = '';
+      dotsContainer.innerHTML = '';
+
+      slides.forEach((slide, idx) => {
+        const slideDiv = document.createElement('div');
+        slideDiv.className = 'slide';
+        if (idx === currentSlide) slideDiv.classList.add('active');
+
+        // --- CORE ELEMENTS ---
+        const templateId = slide.templateId || 'T2'; 
+        const isQuiz = slide.quiz && templateId === 'T6';
+        const isFinal = slide.slideNumber === slides.length;
+        
+        const imageHtml = (slide.imageUrl || slide.visualCue) 
+            ? `<div class="image-wrapper">${slide.imageUrl 
+                ? `<img src="${slide.imageUrl}" alt="${slide.title}" class="slide-image" />` 
+                : `<div class="image-placeholder">📷 ${slide.visualCue}</div>`
+            }</div>`
+            : '';
+
+        let contentHtml = `
+            <div class="content-wrapper">
+                <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-4">${slide.title}</h3>
+                ${slide.content ? `<p class="text-gray-700 dark:text-gray-300 leading-relaxed">${slide.content}</p>` : ''}
+            </div>
+        `;
+        
+        // --- FINALIZED HEADER (Template ID REMOVED) ---
+        const headerHtml = `
+          <div class="flex justify-between items-center mb-4">
+            <div class="inline-block px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-sm font-semibold">
+                Slide ${slide.slideNumber} 
+            </div>
+            ${isQuiz ? '<span class="text-md font-medium text-primary">Self-Assessment</span>' : ''}
+          </div>
+        `;
+
+        // --- LAYOUT LOGIC ---
+        let slideBodyHtml = '';
+
+        if (templateId === 'T1' || templateId === 'T5' || isFinal) {
+            // T1, T5, or Final Slide (Single Column / Text Focused)
+            slideBodyHtml = `
+                <div class="flex flex-col space-y-4">
+                    ${imageHtml}
+                    ${contentHtml}
+                </div>
+            `;
+            if (templateId === 'T5' && slide.imageUrl) {
+                // T5: Quick hack for overlay feel
+                slideBodyHtml = `
+                    <div class="relative min-h-[300px] mb-4">
+                        ${imageHtml.replace('image-wrapper', 'absolute inset-0')}
+                        <div class="relative p-8 bg-black/40 text-white rounded-xl flex items-center h-full">
+                            <div class="max-w-md">
+                                <h3 class="text-3xl font-extrabold">${slide.title}</h3>
+                                ${slide.content ? `<p class="mt-2 text-lg">${slide.content}</p>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                contentHtml = '';
+            }
+        } else if (templateId === 'T3') {
+            // T3: Text Left (60%) / Image Right (40%)
+            slideBodyHtml = `
+                <div class="grid md:grid-cols-5 gap-6">
+                    <div class="md:col-span-3 order-1">${contentHtml}</div>
+                    <div class="md:col-span-2 order-2">${imageHtml}</div>
+                </div>
+            `;
+        } else if (templateId === 'T4') {
+            // T4: Image Left (40%) / Text Right (60%)
+            slideBodyHtml = `
+                <div class="grid md:grid-cols-5 gap-6">
+                    <div class="md:col-span-2 order-1">${imageHtml}</div>
+                    <div class="md:col-span-3 order-2">${contentHtml}</div>
+                </div>
+            `;
+        } else if (templateId === 'T6' && isQuiz) {
+            // T6: Quiz Layout (No Image, Centered Question)
+            slideBodyHtml = `<div class="flex items-center justify-center min-h-[300px] text-center">${contentHtml}</div>`;
+        } else {
+            // Default to T2 (Image Top / Text Bottom)
+            slideBodyHtml = `
+                <div class="flex flex-col space-y-4">
+                    ${imageHtml}
+                    ${contentHtml}
+                </div>
+            `;
+        }
+        
+        slideDiv.innerHTML += headerHtml;
+        slideDiv.innerHTML += slideBodyHtml;
+
+
+        // --- QUIZ LOGIC ---
+        if (isQuiz) {
+            const quiz = slide.quiz;
+            slideDiv.innerHTML += `
+              <div class="mt-6 p-4 border border-gray-200 dark:border-[#3b4354] rounded-lg bg-gray-50 dark:bg-[#1c1f27]">
+                <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-3">Self-Assessment Question</h4>
+                <p class="font-medium text-gray-800 dark:text-gray-200 mb-3">${quiz.question}</p>
+                <ul class="space-y-2">
+                  ${quiz.options.map((opt, i) => `
+                    <li>
+                      <label class="flex items-start gap-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#282e39] p-2 rounded transition-colors">
+                        <input type="radio" name="quiz-${idx}" value="${opt}" class="mt-1" /> 
+                        <span class="text-gray-700 dark:text-gray-300">${opt}</span>
+                      </label>
+                    </li>`).join('')}
+                </ul>
+                <button class="mt-3 px-4 py-2 rounded-lg bg-primary text-black text-sm font-semibold hover:bg-green-600 transition-colors" onclick="evaluateQuiz(${idx})">Check Answer</button>
+                <p id="quiz-result-${idx}" class="mt-3 font-semibold text-sm"></p>
+              </div>
+            `;
+        }
+
+        // --- KEY TAKEAWAYS LOGIC ---
+        if (isFinal) {
+          const contentText = slide.content || "";
+          
+          if (contentText.toLowerCase().includes("key takeaways")) {
+            let parts = contentText.split(/([0-9]+\.\s|[•*]\s)/).filter(p => p.trim());
+            let points = [];
+            
+            if (parts.length > 1) {
+              for (let i = 0; i < parts.length; i += 2) {
+                if (parts[i].match(/[0-9]+\./) || parts[i].match(/[•*]/)) {
+                  points.push(parts[i+1].trim());
+                } else if (parts[i].toLowerCase().includes("key takeaways")) {
+                  continue;
+                }
+              }
+            } else {
+              points = contentText.split('\n').map(p => p.trim()).filter(p => p.length > 5);
+            }
+            
+            points = points.filter(p => !p.toLowerCase().includes("you're now ready"));
+
+            const keyPointsHTML = points.map(p => `<li class="text-gray-700 dark:text-gray-300">${p}</li>`).join('');
+
+            if (keyPointsHTML) {
+                slideDiv.innerHTML += `
+                    <div class="takeaways">
+                      <h4>🎯 Key Takeaways</h4>
+                      <ul>${keyPointsHTML}</ul>
+                    </div>
+                `;
+            }
+          }
+        }
+        
+        slidesContainer.appendChild(slideDiv);
+
+        const dot = document.createElement('div');
+        dot.className = 'dot' + (idx === currentSlide ? ' active' : '');
+        dot.addEventListener('click', () => goToSlide(idx));
+        dotsContainer.appendChild(dot);
+      });
+
+      updateSlideInfo();
+    }
+    
+    function evaluateQuiz(idx) {
+        const quiz = slides[idx].quiz;
+        if (!quiz) return;
+
+        const selected = document.querySelector(`input[name="quiz-${idx}"]:checked`);
+        const resultEl = document.getElementById(`quiz-result-${idx}`);
+
+        if (!selected) {
+            resultEl.innerText = "⚠️ Please select an answer first.";
+            resultEl.style.color = "#f59e0b";
+            return;
+        }
+
+        const selectedValue = selected.value.trim().toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"");
+        const answerValue = quiz.answer.trim().toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"");
+
+
+        if (selectedValue.includes(answerValue) || answerValue.includes(selectedValue)) {
+            resultEl.innerText = "✅ Correct! Well done.";
+            resultEl.style.color = "#16a34a";
+        } else {
+            resultEl.innerText = `❌ Incorrect. Correct answer: ${quiz.answer}`;
+            resultEl.style.color = "#dc2626";
+        }
+    }
+
+    function updateSlideInfo() {
+      document.querySelectorAll('.slide').forEach((s, i) => {
+        s.classList.toggle('active', i === currentSlide);
+      });
+      document.querySelectorAll('.dot').forEach((d, i) => {
+        d.classList.toggle('active', i === currentSlide);
+      });
+      document.getElementById('prevBtn').disabled = currentSlide === 0;
+      document.getElementById('nextBtn').disabled = currentSlide === slides.length - 1;
+    }
+
+    function nextSlide() {
+      if (currentSlide < slides.length - 1) {
+        currentSlide++;
+        updateSlideInfo();
+      }
+    }
+
+    function prevSlide() {
+      if (currentSlide > 0) {
+        currentSlide--;
+        updateSlideInfo();
+      }
+    }
+
+    function goToSlide(idx) {
+      currentSlide = idx;
+      updateSlideInfo();
+    }
+
+    function resetCourse() {
+      slides = [];
+      currentSlide = 0;
+      inputModal.style.display = 'flex';
+      courseSection.style.display = 'none';
+      document.getElementById('topic').value = '';
+      errorBox.style.display = 'none';
+    }
+
+
+    function downloadCourse() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const title = courseTitle.innerText;
+      
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 20;
+      const maxWidth = pageWidth - (margin * 2);
+      
+      // --- COVER PAGE ---
+      doc.setFillColor(57, 224, 121); // Primary Green
+      doc.rect(0, 0, pageWidth, 15, 'F'); // Top bar
+      
+      doc.setFontSize(24);
+      doc.setFont(undefined, 'bold');
+      doc.setTextColor(40, 40, 40);
+      
+      // Center Title
+      const splitTitle = doc.splitTextToSize(title, maxWidth);
+      doc.text(splitTitle, pageWidth / 2, 100, { align: 'center' });
+      
+      doc.setFontSize(14);
+      doc.setTextColor(100, 100, 100);
+      doc.text("Industrial Safety Microlearning", pageWidth / 2, 115, { align: 'center' });
+      doc.text(`Generated on: ${new Date().toLocaleDateString()}`, pageWidth / 2, 125, { align: 'center' });
+      
+      doc.setFontSize(10);
+      doc.setTextColor(150, 150, 150);
+      doc.text("Note: Images and interactive quizzes are omitted in the PDF export.", pageWidth / 2, 280, { align: 'center' });
+
+
+      doc.addPage();
+      
+      // --- SLIDES ---
+      let yPosition = margin;
+
+      slides.forEach((slide, index) => {
+        if (yPosition > pageHeight - 50) {
+          doc.addPage();
+          yPosition = margin;
+        }
+
+        // Header Background for Slide
+        doc.setFillColor(240, 253, 244); // Light green bg
+        doc.rect(margin, yPosition, maxWidth, 12, 'F');
+
+        // Slide Number
+        doc.setFontSize(10);
+        doc.setTextColor(22, 163, 74); // Darker Green
+        // Template ID is included here for developer/print reference
+        doc.text(`SLIDE ${slide.slideNumber} (Template ${slide.templateId})`, margin + 2, yPosition + 8); 
+
+        yPosition += 20;
+
+        // Slide Title
+        doc.setFontSize(16);
+        doc.setTextColor(0, 0, 0);
+        doc.setFont(undefined, 'bold');
+        doc.text(slide.title, margin, yPosition);
+        yPosition += 10;
+        
+        // Visual Cue (Simulated Image placeholder)
+        if (slide.visualCue) {
+            doc.setDrawColor(200, 200, 200);
+            doc.setFillColor(250, 250, 250);
+            doc.roundedRect(margin, yPosition, maxWidth, 30, 3, 3, 'FD');
+            doc.setFontSize(9);
+            doc.setTextColor(100, 100, 100);
+            doc.setFont(undefined, 'italic');
+            doc.text(`[Visual Cue: ${slide.visualCue}]`, margin + 5, yPosition + 18);
+            yPosition += 40;
+        }
+        
+        // Content
+        if (slide.content) {
+          doc.setFontSize(11);
+          doc.setTextColor(40, 40, 40);
+          doc.setFont(undefined, 'normal');
+          const contentLines = doc.splitTextToSize(slide.content, maxWidth);
+          doc.text(contentLines, margin, yPosition);
+          yPosition += (contentLines.length * 6) + 10;
+        }
+        
+        // Quiz Section (Only show Answer/Question text)
+        if (slide.quiz) {
+            doc.setFillColor(245, 245, 245);
+            doc.rect(margin, yPosition, maxWidth, 20, 'F');
+            doc.setFontSize(10);
+            doc.setFont(undefined, 'bold');
+            doc.text("❓ Quiz Question:", margin + 5, yPosition + 7);
+            
+            doc.setFont(undefined, 'normal');
+            doc.setTextColor(0, 0, 0);
+            const qLines = doc.splitTextToSize(slide.quiz.question, maxWidth - 10);
+            doc.text(qLines, margin + 5, yPosition + 14);
+            yPosition += 30;
+
+            doc.setFont(undefined, 'bold');
+            doc.text(`Answer: ${slide.quiz.answer}`, margin + 5, yPosition);
+            yPosition += 10;
+        }
+
+        yPosition += 10; // Spacer
+      });
+
+      doc.save(`${title.replace(/[^a-z0-9]/gi, '_')}_Multitemplate.pdf`);
+    }
+
+  </script>
+</body>
+</html>
